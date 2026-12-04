@@ -215,8 +215,10 @@ FIXTURE = {
          "properties": {"device.class": "sound"}},
     ],
     "sinks": [
-        {"name": "alsa_output.usb-headset.analog-stereo", "description": "Headset Analog Stereo"},
-        {"name": "bluez_output.speaker.1", "description": "Speaker"},
+        {"name": "alsa_output.usb-headset.analog-stereo", "description": "Headset Analog Stereo",
+         "properties": {"device.api": "alsa"}},
+        {"name": "bluez_output.speaker.1", "description": "Speaker", "properties": {"device.api": "bluez5"}},
+        {"name": "effects_input", "description": "Effects", "properties": {"node.virtual": "true"}},
     ],
 }
 
@@ -243,7 +245,7 @@ class DeviceTests(Env):
         ])
         sinks = self.json_cli("devices", "--json", "--sinks")
         self.assertEqual([d["name"] for d in sinks if d["is_default"]], ["alsa_output.usb-headset.analog-stereo"])
-        self.assertEqual(len(sinks), 2)
+        self.assertEqual(len(sinks), 3)
 
     def test_devices_without_pactl(self):
         self.env["RECORDER_PACTL"] = os.path.join(self.tmp, "no-such-pactl")
@@ -260,23 +262,26 @@ class DeviceTests(Env):
         self.assertNotEqual(self.run_cli("set", "mic_device", "two words", check=False).returncode, 0)
         self.assertNotEqual(self.run_cli("set", "mic_device", " ", check=False).returncode, 0)
 
-    def test_resolve_follows_default(self):
+    ALL_OUTPUTS = ["alsa_output.usb-headset.analog-stereo.monitor", "bluez_output.speaker.1.monitor"]
+
+    def test_resolve_records_every_hardware_output(self):
+        # A call app can play to an output that is not the default, so system sound mixes every
+        # device output. The virtual effects sink feeds a device, so it is left out.
         devices, notes = self.mod.resolve_devices()
-        self.assertEqual(devices, {"mic": "alsa_input.usb-cam.analog-stereo",
-                                   "system": "alsa_output.usb-headset.analog-stereo.monitor"})
+        self.assertEqual(devices, {"mic": "alsa_input.usb-cam.analog-stereo", "system": self.ALL_OUTPUTS})
         self.assertEqual(notes, [])
 
     def test_resolve_uses_chosen_devices(self):
         devices, notes = self.mod.resolve_devices("alsa_input.usb-headset.analog-stereo", "bluez_output.speaker.1")
         self.assertEqual(devices, {"mic": "alsa_input.usb-headset.analog-stereo",
-                                   "system": "bluez_output.speaker.1.monitor"})
+                                   "system": ["bluez_output.speaker.1.monitor"]})
         self.assertEqual(notes, [])
 
     def test_resolve_falls_back_when_missing(self):
         devices, notes = self.mod.resolve_devices("alsa_input.usb-ABC_MIC_TEST-00.analog-stereo", "gone.sink")
-        self.assertEqual(devices, {"mic": "alsa_input.usb-cam.analog-stereo",
-                                   "system": "alsa_output.usb-headset.analog-stereo.monitor"})
+        self.assertEqual(devices, {"mic": "alsa_input.usb-cam.analog-stereo", "system": self.ALL_OUTPUTS})
         self.assertEqual(len(notes), 2)
+        self.assertIn("recorded every output", notes[1])
         self.assertIn("alsa_input.usb-ABC_MIC_TEST-00.analog-stereo not found", notes[0])
 
     def test_missing_mic_is_noted_on_the_row(self):
@@ -287,6 +292,24 @@ class DeviceTests(Env):
         row = self.json_cli("show", "--json", str(rid))
         self.assertTrue(row["files"])
         self.assertIn("mic device alsa_input.usb-ABC_MIC_TEST-00.analog-stereo not found", row["error"])
+
+    def test_resolve_without_listed_outputs_uses_default_monitor(self):
+        fx = dict(FIXTURE, sinks=[])
+        with open(os.environ["FAKE_PACTL_FIXTURE"], "w") as f:
+            json.dump(fx, f)
+        devices, _ = self.mod.resolve_devices()
+        self.assertEqual(devices["system"], ["alsa_output.usb-headset.analog-stereo.monitor"])
+
+    def test_system_track_mixes_every_output(self):
+        # Two outputs give two capture inputs mixed into one system file.
+        self.json_cli("start", "--source", "both")
+        time.sleep(0.6)
+        rid = self.json_cli("stop")["id"]
+        row = self.json_cli("show", "--json", str(rid))
+        self.assertEqual(len(row["files"]), 2)
+        for f in row["files"]:
+            self.assertGreater(os.path.getsize(f), 0)
+        self.assertIsNone(row["error"])
 
     def test_present_mic_leaves_no_note(self):
         self.run_cli("set", "mic_device", "alsa_input.usb-headset.analog-stereo")

@@ -26,6 +26,9 @@ SCHEMA_VERSION = 2
 PEAK_BARS = 30
 LEVEL_RATE = 8000          # Hz of the mono PCM copy used only for the level meter
 LEVEL_CHUNK = LEVEL_RATE // 10 * 2  # 100 ms of s16le mono
+SILENT_LEVEL = 0.1          # meter level below this (about -54 dB) counts as no system sound
+TALK_LEVEL = 0.35           # mic level above this (about -39 dB) counts as someone talking
+SILENT_WARN_S = 20          # talking this long with no system sound at all shows a warning
 SETTINGS_DEFAULTS = {"default_source": "system", "auto_transcribe_mic": "false", "long": "false",
                      "transcribe_model": "small", "mic_device": "default", "sink_device": "default"}
 # Settings that take a PipeWire node name (case kept, not checked against what is plugged in now).
@@ -282,18 +285,33 @@ def list_devices():
     return {"sources": mics, "sinks": sinks}
 
 
+def _is_hardware_sink(sink):
+    """A sink backed by a device (ALSA, Bluetooth). Filter and virtual sinks feed one of these,
+    so leaving them out keeps the same sound from being recorded twice."""
+    props = sink.get("properties") or {}
+    return bool(props.get("device.api")) and str(props.get("node.virtual", "")).lower() != "true"
+
+
+def output_monitors():
+    """Monitor sources of every hardware output, so system sound is caught whichever device
+    an app plays to (a call app often picks its own speaker). Empty when pactl has none."""
+    return [s["name"] + ".monitor" for s in _pactl_json("sinks") if s.get("name") and _is_hardware_sink(s)]
+
+
 def default_devices():
-    sink = pactl("get-default-sink")
+    """Mic: the default input. System: a list of monitors, every hardware output, or the
+    default output's monitor when no output could be listed."""
     src = pactl("get-default-source")
-    return {
-        "system": (sink + ".monitor") if sink else "@DEFAULT_MONITOR@",
-        "mic": src or "@DEFAULT_SOURCE@",
-    }
+    monitors = output_monitors()
+    if not monitors:
+        sink = pactl("get-default-sink")
+        monitors = [(sink + ".monitor") if sink else "@DEFAULT_MONITOR@"]
+    return {"system": monitors, "mic": src or "@DEFAULT_SOURCE@"}
 
 
 def resolve_devices(mic_device="default", sink_device="default"):
     """Capture devices for the chosen settings. A chosen device that is not there falls back
-    to the system default. Returns (devices, notes) where notes explain each fallback."""
+    to the default. Returns (devices, notes) where notes explain each fallback."""
     devices, notes = default_devices(), []
     if mic_device != "default" or sink_device != "default":
         have = list_devices()
@@ -304,18 +322,26 @@ def resolve_devices(mic_device="default", sink_device="default"):
                 notes.append(f"mic device {mic_device} not found, used the system default")
         if sink_device != "default":
             if any(d["name"] == sink_device for d in have["sinks"]):
-                devices["system"] = sink_device + ".monitor"
+                devices["system"] = [sink_device + ".monitor"]
             else:
-                notes.append(f"sink device {sink_device} not found, used the system default")
+                notes.append(f"sink device {sink_device} not found, recorded every output")
     return devices, notes
 
 
 def input_args(track, devices):
-    """ffmpeg input args for one track. RECORDER_CAPTURE_CMD replaces them (tests)."""
+    """ffmpeg input args for one track and how many inputs they open.
+    RECORDER_CAPTURE_CMD replaces them (tests); {n} in it opens that many copies, one per
+    device the track would mix."""
     fake = os.environ.get("RECORDER_CAPTURE_CMD")
+    srcs = devices.get(track) if devices else None
+    srcs = srcs if isinstance(srcs, list) else [srcs]
     if fake:
-        return shlex.split(fake.replace("{track}", track))
-    return ["-f", "pulse", "-fragment_size", "1920", "-i", devices[track]]
+        n = len(srcs) if devices else 1
+        return shlex.split(fake.replace("{track}", track)) * n, n
+    args = []
+    for src in srcs:
+        args += ["-f", "pulse", "-fragment_size", "1920", "-i", src]
+    return args, len(srcs)
 
 
 def encode_args(long):
@@ -354,10 +380,19 @@ class Track:
         self.spans = []           # [start_s, end_s or None] paused spans in this track's own time
 
     def start(self):
+        inputs, n = input_args(self.name, self.devices)
+        if n > 1:
+            # Several outputs: mix them at full volume (normalize=0, so one active device is
+            # not turned down by the silent ones) and split for the file and the level copy.
+            graph = ("".join(f"[{i}:a]" for i in range(n))
+                     + f"amix=inputs={n}:normalize=0:dropout_transition=0,asplit=2[rec][lvl]")
+            mix, rec, lvl = ["-filter_complex", graph], "[rec]", "[lvl]"
+        else:
+            mix, rec, lvl = [], "0:a", "0:a"
         cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-               *input_args(self.name, self.devices),
-               "-map", "0:a", *encode_args(self.long), self.path,
-               "-map", "0:a", "-ac", "1", "-ar", str(LEVEL_RATE), "-f", "s16le", "pipe:1"]
+               *inputs, *mix,
+               "-map", rec, *encode_args(self.long), self.path,
+               "-map", lvl, "-ac", "1", "-ar", str(LEVEL_RATE), "-f", "s16le", "pipe:1"]
         log = open(log_path(), "ab")
         self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=log)
         self.interrupted = False
@@ -593,7 +628,12 @@ def run_daemon(source, long, lock_fd):
         levels = levels or {t.name: 0.0 for t in tracks}
         return {"state": "paused" if paused else "recording", "id": None, "started_at": started_iso,
                 "elapsed_s": round(e, 1), "source": source, "level": max(levels.values()),
-                "levels": levels, "long": long, "pid": os.getpid()}
+                "levels": levels, "long": long, "pid": os.getpid(),
+                "system_silent": silence["warned"] and not silence["heard"]}
+
+    # A two track recording where the mic hears talking but the system track has had no sound
+    # at all is most likely missing the other side of a call: say so while it can be fixed.
+    silence = {"talk_s": 0.0, "heard": False, "warned": False}
 
     write_state(state())
     while not flags["stop"]:
@@ -617,7 +657,16 @@ def run_daemon(source, long, lock_fd):
         if not any(t.alive() for t in tracks):
             break  # every capture died: save what there is
         if not paused:
-            write_state(state({t.name: t.level for t in tracks}))
+            levels = {t.name: t.level for t in tracks}
+            if source == "both" and not silence["heard"]:
+                if levels.get("system", 0.0) >= SILENT_LEVEL:
+                    silence["heard"] = True
+                elif levels.get("mic", 0.0) >= TALK_LEVEL:
+                    silence["talk_s"] += 0.1
+                    if not silence["warned"] and silence["talk_s"] >= SILENT_WARN_S:
+                        silence["warned"] = True
+                        notify_system_silent()
+            write_state(state(levels))
         time.sleep(0.1)
 
     if not paused:
@@ -685,6 +734,17 @@ def run_daemon(source, long, lock_fd):
         notify_saved(rid, duration)
     write_state(idle_state(rid))
     os.close(lock_fd)
+
+
+def notify_system_silent():
+    if os.environ.get("RECORDER_NO_NOTIFY") == "1" or not shutil.which("notify-send"):
+        return
+    subprocess.Popen(["notify-send", "--app-name=Recorder", "--urgency=critical", "--icon=dialog-warning",
+                      "System sound is silent",
+                      "The mic hears talking but no output has made a sound since recording started."
+                      " The other side of a call may not be recorded."],
+                     start_new_session=True, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def notify_saved(rid, duration):
