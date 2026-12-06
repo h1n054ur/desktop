@@ -39,7 +39,7 @@ command -v curl >/dev/null || die "curl is needed"
 # Local checks first: a stale or broken build never reaches the server.
 case "$base" in elegantfin|abyss) ;; *) die "BASE must be elegantfin or abyss, not '$base'" ;; esac
 "$here/build.sh" --base "$base" --check || die "refusing to apply a stale or broken $css_rel"
-[ -s "$disclaimer" ] || die "missing $disclaimer"
+[ -f "$disclaimer" ] || die "missing $disclaimer (may be empty: no login disclaimer)"
 [ -s "$splash" ] || die "missing assets/splash.png"
 [ "$(head -c8 "$splash" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] || die "assets/splash.png is not a PNG"
 [ -n "$server_name" ] || die "SERVER_NAME is empty"

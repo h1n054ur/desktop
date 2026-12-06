@@ -6,7 +6,7 @@ The h1n054ur look for [Jellyfin](https://jellyfin.org) 10.11: a dark green-to-cy
 
 | Path | What it is |
 |---|---|
-| `src/common/` | shared by both bases: `00-palette.css` (the `--h1-*` colour tokens), `10-logo.css` (wordmark and mark), `login-disclaimer.html` (the "Sign in with Authentik" button) |
+| `src/common/` | shared by both bases: `00-palette.css` (the `--h1-*` colour tokens), `10-logo.css` (wordmark and mark), `login-disclaimer.html` (empty since Jellyfin 12: the "Sign in with Authentik" button waits for an SSO plugin that supports 12, bts-infra #464) |
 | `src/elegantfin/` | ElegantFin only: `05-elegantfin-vars.css` (tokens written onto ElegantFin's variables), `15-login-wordmark.css`, `20-login.css`, `30-home.css`, `90-overrides.css` (small fixes, last so they win) |
 | `src/abyss/` | Abyss only, same roles plus `40-side-pill.css`, `50-detail.css` (detail pages and the search page), `60-menus.css` (action sheets, multi-select bar, header title and the fade above the header), `70-browse.css` (card titles, home rows, pill and drawer active state, sort and filter dialogs, empty states, A to Z picker) and `80-player-forms.css` (pill and header hidden while a video loads, player title and time fixes, user settings forms, login header). The admin dashboard is out of reach: Jellyfin 10.11 does not load the server's custom CSS there. Placeholders for now (#299) |
 | `vendor/elegantfin/` | ElegantFin's CSS at a pinned commit |
@@ -75,7 +75,7 @@ export BASE=elegantfin                              # optional, elegantfin (defa
 
 1. Runs `build.sh --base $BASE --check` and stops if `dist/theme-$BASE.css` is stale or fails the lint. It also needs `src/common/login-disclaimer.html` and `assets/splash.png`.
 2. Saves the current branding (custom CSS, login disclaimer, splash switch), the server name and any custom splash image to `$JELLYFIN_THEME_BACKUP_DIR/pre-apply-<UTC time>.json` (and `-splash.png`). Without that folder it refuses, unless you pass `--no-backup`.
-3. Posts the branding: `CustomCss` from `dist/theme-$BASE.css`, `LoginDisclaimer` from `src/common/login-disclaimer.html` (this keeps the "Sign in with Authentik" button), splash screen on.
+3. Posts the branding: `CustomCss` from `dist/theme-$BASE.css`, `LoginDisclaimer` from `src/common/login-disclaimer.html` (empty for now, bts-infra #464), splash screen on.
 4. Uploads `assets/splash.png` to `/Branding/Splashscreen`. Jellyfin wants the image base64 encoded with `Content-Type: image/png`.
 5. Sets the server name: reads the whole server configuration, changes `ServerName` only and writes it back.
 6. Reads everything back and compares sha256 hashes with what it sent. A mismatch exits non-zero. The splash is reported but not failed on a different hash, since the server may re-encode it on the way out.
