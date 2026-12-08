@@ -26,29 +26,33 @@ local function refresh()
   busy = true
   noctalia.runAsync({ "sh", "-c", "hyprctl -j monitors; printf '\\036'; hyprctl -j workspaces; printf '\\036'; hyprctl -j clients" }, function(res)
     busy = false
-    local parts = {}
-    for chunk in string.gmatch((res.stdout or "") .. "\30", "([^\30]*)\30") do
-      table.insert(parts, chunk)
-    end
-    local monitors = parts[1] and noctalia.json.decode(parts[1])
-    local workspaces = parts[2] and noctalia.json.decode(parts[2])
-    local clients = parts[3] and noctalia.json.decode(parts[3])
-    if type(monitors) == "table" and type(workspaces) == "table" then
-      local byWs, byAddr = {}, {}
-      for _, w in ipairs(workspaces) do byWs[w.id] = w end
-      for _, c in ipairs(clients or {}) do byAddr[c.address] = c end
-      local out = {}
-      for _, m in ipairs(monitors) do
-        local ws = m.activeWorkspace and byWs[m.activeWorkspace.id]
-        local entry = false
-        if ws and (ws.windows or 0) > 0 and ws.lastwindowtitle and ws.lastwindowtitle ~= "" then
-          local c = byAddr[ws.lastwindow]
-          entry = { title = ws.lastwindowtitle, class = c and c.class or "" }
-        end
-        out[m.name] = entry
+    -- A bad hyprctl reply (seen mid workspace switch) must not throw: a failed callback left the title stuck.
+    local ok, err = pcall(function()
+      local parts = {}
+      for chunk in string.gmatch((res.stdout or "") .. "\30", "([^\30]*)\30") do
+        table.insert(parts, chunk)
       end
-      noctalia.state.set("windows", out)
-    end
+      local monitors = parts[1] and noctalia.json.decode(parts[1])
+      local workspaces = parts[2] and noctalia.json.decode(parts[2])
+      local clients = parts[3] and noctalia.json.decode(parts[3])
+      if type(monitors) == "table" and type(workspaces) == "table" then
+        local byWs, byAddr = {}, {}
+        for _, w in ipairs(workspaces) do if type(w) == "table" and w.id ~= nil then byWs[w.id] = w end end
+        for _, c in ipairs(type(clients) == "table" and clients or {}) do if type(c) == "table" and c.address then byAddr[c.address] = c end end
+        local out = {}
+        for _, m in ipairs(monitors) do
+          local ws = m.activeWorkspace and byWs[m.activeWorkspace.id]
+          local entry = false
+          if ws and (ws.windows or 0) > 0 and ws.lastwindowtitle and ws.lastwindowtitle ~= "" then
+            local c = byAddr[ws.lastwindow]
+            entry = { title = ws.lastwindowtitle, class = c and c.class or "" }
+          end
+          if m.name then out[m.name] = entry end
+        end
+        noctalia.state.set("windows", out)
+      end
+    end)
+    if not ok then noctalia.log(`glow-window: refresh failed: {err}`) end
     if dirty then
       dirty = false
       refresh()
