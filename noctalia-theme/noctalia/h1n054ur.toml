@@ -208,5 +208,9 @@ type = "hani/muse-usage:bar"
 [widget.record]
 type = "hani/glow-record:record"
 
+[plugin_settings."hani/claude-sessions"]
+# The Ultra plan has no 5h window, only 7d. Set back to "5h" (or "5h_7d") if the plan changes.
+bar_limits = "7d"
+
 [plugin_settings."hani/codex-usage"]
 bar_limits = "7d"
