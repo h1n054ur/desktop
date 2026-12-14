@@ -1,6 +1,6 @@
 --!nonstrict
 -- The pill: one slide per provider that has something to show, tightest first, cycling every cycle_seconds.
--- A slide is the provider's icon, its tightest window's percent left with a meter (or its balance), and the
+-- A slide is the provider's icon, its tightest window's percent used with a meter (or its balance), and the
 -- OpenCode agents running on it right now. Hover pauses the cycle, the wheel steps through slides by hand.
 -- A provider under warn_percent, or with a login that is not healthy, stops the cycle on itself in red.
 local shared = require("./shared.luau")
@@ -52,18 +52,18 @@ local function slideNode(s, warnAt, now, vertical)
   local head = s.head
   if head.left ~= nil then
     local color = head.unhealthy and "error" or shared.severity(head.left, warnAt, info.color)
-    nodes[#nodes + 1] = ui.label({ text = `{head.left}%`, fontSize = 11, fontWeight = "bold", color = color })
+    nodes[#nodes + 1] = ui.label({ text = `{100 - head.left}%`, fontSize = 11, fontWeight = "bold", color = color })
     if not vertical then
       local meters = {}
       for i, w in ipairs(head.pool or {}) do
         if i > 2 then break end
         meters[#meters + 1] = ui.progress({
-          progress = w.left / 100, fill = shared.severity(w.left, warnAt, info.color),
+          progress = (100 - w.left) / 100, fill = shared.severity(w.left, warnAt, info.color),
           track = "on_surface/0.14", width = 26, height = i == 1 and 4 or 2, radius = 2,
         })
       end
       if #meters == 0 then
-        meters[1] = ui.progress({ progress = head.left / 100, fill = color, track = "on_surface/0.14", width = 26, height = 4, radius = 2 })
+        meters[1] = ui.progress({ progress = (100 - head.left) / 100, fill = color, track = "on_surface/0.14", width = 26, height = 4, radius = 2 })
       end
       nodes[#nodes + 1] = ui.column({ gap = 2, align = "center" }, meters)
     end
@@ -97,7 +97,7 @@ local function tooltip(list, now)
     local value
     if head.left ~= nil then
       local reset = shared.countdown(head.resetAt, now)
-      value = `{head.left}% left` .. (head.label and ` ({head.label})` or "") .. (reset ~= "" and ` · {reset}` or "")
+      value = `{100 - head.left}% used` .. (head.label and ` ({head.label})` or "") .. (reset ~= "" and ` · {reset}` or "")
     elseif head.balance ~= nil then
       value = shared.money(head.balance) .. " left"
     else

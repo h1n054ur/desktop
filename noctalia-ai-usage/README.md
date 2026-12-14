@@ -8,9 +8,9 @@ The numbers come from a usage feed: one JSON file that your own server or gatewa
 
 ## What it shows
 
-- **On the bar:** one slide per provider, tightest first: its icon, the percent left in its tightest window with a meter per window (or the balance left), and the OpenCode agents running on it. Slides change every 8 seconds. Hovering pauses the cycle and the mouse wheel steps through slides by hand. A provider under 15% left, or with a login that is not healthy, stops the cycle on itself in red. Small dots show where you are in the cycle.
-- **Hover:** every provider in one list, with its percent left, the window it comes from, the time to reset and the agents running on it.
-- **Click:** a floating panel. Each provider lists every login with its plan, its status, every window with the percent left, the dollar value of the window when the feed has it, and the time to reset. Under the logins are the OpenCode sessions running on that provider, each lead session followed by its subagents. Tabs at the top narrow the panel to one provider.
+- **On the bar:** one slide per provider, tightest first: its icon, the percent used in its tightest window with a meter per window that fills as you use it (or the balance left), and the OpenCode agents running on it. Slides change every 8 seconds. Hovering pauses the cycle and the mouse wheel steps through slides by hand. A provider under 15% left, or with a login that is not healthy, stops the cycle on itself in red. Small dots show where you are in the cycle.
+- **Hover:** every provider in one list, with its percent used, the window it comes from, the time to reset and the agents running on it.
+- **Click:** a floating panel. Each provider lists every login with its plan, its status, every window with the percent used, the dollar value of the window when the feed has it, and the time to reset. Under the logins are the OpenCode sessions running on that provider, each lead session followed by its subagents. Tabs at the top narrow the panel to one provider.
 - **Right-click or R in the panel:** read the feed again now.
 
 Agents are counted from OpenCode's own service API: every running session, subagents included, by the model it runs on. The model patterns that tie a model to a provider live in [`ai-usage/registry.luau`](ai-usage/registry.luau), next to each provider's name, icon and colour. A provider the registry doesn't know still shows, with a generic icon.
@@ -55,7 +55,7 @@ The plugin reads one JSON document over HTTPS with `Authorization: Bearer <token
 
 | `type` | On the bar | In the panel |
 |---|---|---|
-| `subscription` | percent left in the tightest window, pooled across logins | every login with every window |
+| `subscription` | percent used in the tightest window, pooled across logins | every login with every window |
 | `balance` | money left | balance and limit |
 | `metered` | only while agents run on it | its note |
 | `free` | only while agents run on it | its providers and model counts |

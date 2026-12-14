@@ -1,6 +1,6 @@
 --!nonstrict
 -- The panel: every provider in the feed with every login under it, laid out like the Oh-My-CPA quota page
--- (account, plan, status, each window with percent left, the dollar value of the window and its reset), then
+-- (account, plan, status, each window with percent used, the dollar value of the window and its reset), then
 -- the OpenCode agents running right now on that provider. The filter buttons narrow it to one provider.
 local shared = require("./shared.luau")
 
@@ -30,10 +30,10 @@ local function windowRow(w, warnAt, color, now, key)
   local rows = {
     ui.row({ gap = 8, align = "center" }, {
       ui.label({ text = w.label or w.id or "", fontSize = 12, flexGrow = 1, maxLines = 1 }),
-      ui.label({ text = left and `{left}% left` or "no reading", fontSize = 12, fontWeight = "bold",
+      ui.label({ text = left and `{100 - left}% used` or "no reading", fontSize = 12, fontWeight = "bold",
         color = shared.severity(left, warnAt, color) }),
     }),
-    ui.progress({ progress = (left or 0) / 100, fill = shared.severity(left, warnAt, color), track = "on_surface/0.10",
+    ui.progress({ progress = left and (100 - left) / 100 or 0, fill = shared.severity(left, warnAt, color), track = "on_surface/0.10",
       radius = 3, height = 5 }),
   }
   if #value > 0 then rows[#rows + 1] = muted(table.concat(value, "   ·   ")) end
@@ -88,7 +88,7 @@ local function summary(provider, warnAt, now)
   local head = shared.headline(provider, now, warnAt)
   if provider.type == "subscription" then
     local parts = {}
-    for _, w in ipairs(head.pool or {}) do parts[#parts + 1] = `{w.label} {w.left}%` end
+    for _, w in ipairs(head.pool or {}) do parts[#parts + 1] = `{w.label} {100 - w.left}% used` end
     return table.concat(parts, "  ·  ")
   elseif provider.type == "balance" then
     local b = provider.balance or {}
