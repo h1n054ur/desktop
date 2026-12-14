@@ -251,12 +251,8 @@ if want plugins; then
 fi
 if want claude; then
   step "ai usage widgets"
-  ai_plugins=(claude-sessions codex-usage)
-  [ "$PROFILE" = desktop ] && ai_plugins+=(muse-usage)
-  for p in "${ai_plugins[@]}"; do
-    link "$HERE/noctalia-ai-usage/$p" "$HOME/.local/share/noctalia/plugins/$p"
-    act "enable hani/$p" bash -c 'noctalia msg plugins enable "hani/$1" || true' _ "$p"
-  done
+  link "$HERE/noctalia-ai-usage/ai-usage" "$HOME/.local/share/noctalia/plugins/ai-usage"
+  act "enable hani/ai-usage" bash -c 'noctalia msg plugins enable hani/ai-usage || true'
 fi
 
 if want terminal; then

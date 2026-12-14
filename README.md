@@ -59,7 +59,7 @@ I use two 1080p screens side by side, and the whole setup is built around that s
 | [`kitty/`](kitty) | [kitty-config](https://github.com/h1n054ur/kitty-config) | kitty with splits and smart paste, yazi with previews, rmpc music with cava (Arch, Debian/WSL, macOS) |
 | [`noctalia-theme/`](noctalia-theme) | [noctalia-h1n054ur](https://github.com/h1n054ur/noctalia-h1n054ur) | the bar with floating pills, floating panels, the palette and the glow icons |
 | [`noctalia-glow-plugins/`](noctalia-glow-plugins) | [noctalia-glow-plugins](https://github.com/h1n054ur/noctalia-glow-plugins) | Noctalia plugins: stats that heat up, weather with a forecast panel, volume, network, a per-screen window title |
-| [`noctalia-ai-usage/`](noctalia-ai-usage) | [noctalia-ai-usage](https://github.com/h1n054ur/noctalia-ai-usage) | AI usage in the bar: Claude Code sessions and plan limits (a fork of lfdominguez's plugin with a floating panel), ChatGPT plan limits for Codex, Muse Code plan limits, and OpenCode sessions on the pill of their provider (Codex for `^openai$`, Muse for `^muse$`, which needs the open-muse OpenCode plugin) |
+| [`noctalia-ai-usage/`](noctalia-ai-usage) | [noctalia-ai-usage](https://github.com/h1n054ur/noctalia-ai-usage) | AI usage in the bar: one pill that cycles through every provider in a usage feed (subscription windows, balances, live OpenCode agents per provider), with every login in its panel |
 | [`claude-code/`](claude-code) | [claude-code-h1n054ur](https://github.com/h1n054ur/claude-code-h1n054ur) | Claude Code in the h1n054ur palette: a theme, a starship-style status line, a task sidebar and a tab bar for running agents |
 | [`filesmount/`](filesmount) | this repo only | OxiCloud personal and shared drives mounted at `~/Files` with rclone and a systemd user service |
 | [`quickshell/`](quickshell) | [quickshell-h1n054ur](https://github.com/h1n054ur/quickshell-h1n054ur) | login screen for greetd, lock screen and session menu, built with Quickshell |
@@ -77,7 +77,7 @@ flowchart TB
     HY["hyprland-h1n054ur<br/>screens, workspaces, keybinds"]
     NT["noctalia-h1n054ur<br/>bar, panels, palette, icons"]
     GP["noctalia-glow-plugins<br/>stats, weather, volume, network, title"]
-    CS["noctalia-ai-usage<br/>Claude, Codex and Muse usage in the bar"]
+    CS["noctalia-ai-usage<br/>one pill for every AI provider"]
     LK["quickshell-h1n054ur<br/>lock screen, session menu"]
   end
   subgraph term["Terminal"]
@@ -103,9 +103,9 @@ flowchart TB
 |---|---|---|
 | ![Login](docs/login.png) | ![Lock](quickshell/docs/lock-wrong-password.png) | ![Session menu](quickshell/docs/session-menu.png) |
 
-| Weather | System | Claude sessions |
+| Weather | System | AI usage |
 |---|---|---|
-| ![Weather panel](noctalia-glow-plugins/docs/weather.png) | ![Control centre, System](noctalia-theme/docs/control-centre-system.png) | ![Claude sessions panel](noctalia-ai-usage/docs/panel.png) |
+| ![Weather panel](noctalia-glow-plugins/docs/weather.png) | ![Control centre, System](noctalia-theme/docs/control-centre-system.png) | ![AI usage pill](noctalia-ai-usage/docs/bar.png) |
 
 | Terminal | kitty splits |
 |---|---|

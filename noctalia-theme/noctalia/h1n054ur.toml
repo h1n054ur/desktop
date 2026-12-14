@@ -5,8 +5,8 @@
 #   files = [ "~/desktop/noctalia-theme/noctalia/h1n054ur.toml" ]
 #
 # Anything set in config.toml itself wins over this file (per-screen layouts, location, idle, ...).
-# Needs the glow plugins (github.com/h1n054ur/noctalia-glow-plugins) and, for the "claude", "codex" and
-# "muse" widgets, github.com/h1n054ur/noctalia-ai-usage.
+# Needs the glow plugins (github.com/h1n054ur/noctalia-glow-plugins) and, for the "ai" widget,
+# github.com/h1n054ur/noctalia-ai-usage.
 
 [theme]
 mode = "dark"
@@ -196,21 +196,10 @@ color = "error"
 [widget.tray]
 capsule = true
 
-[widget.claude]
-type = "hani/claude-sessions:bar"
-
-[widget.codex]
-type = "hani/codex-usage:bar"
-
-[widget.muse]
-type = "hani/muse-usage:bar"
+# The feed address and token file are per machine: set feed_url under [plugin_settings."hani/ai-usage"] in config.toml.
+[widget.ai]
+type = "hani/ai-usage:bar"
 
 [widget.record]
 type = "hani/glow-record:record"
 
-[plugin_settings."hani/claude-sessions"]
-# The Ultra plan has no 5h window, only 7d. Set back to "5h" (or "5h_7d") if the plan changes.
-bar_limits = "7d"
-
-[plugin_settings."hani/codex-usage"]
-bar_limits = "7d"

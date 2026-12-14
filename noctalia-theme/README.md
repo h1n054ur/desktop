@@ -42,7 +42,7 @@ Noctalia's launcher uses compact rows in the same font (this setup uses [fuzzel]
 
 ## Install
 
-1. Install the plugins the bar uses: [noctalia-glow-plugins](https://github.com/h1n054ur/noctalia-glow-plugins) and, for the Claude, Codex and Muse widgets, [noctalia-ai-usage](https://github.com/h1n054ur/noctalia-ai-usage).
+1. Install the plugins the bar uses: [noctalia-glow-plugins](https://github.com/h1n054ur/noctalia-glow-plugins) and, for the AI usage widget, [noctalia-ai-usage](https://github.com/h1n054ur/noctalia-ai-usage).
 2. Clone this repo and link the palette and icons:
 
 ```sh

@@ -1,0 +1,17 @@
+{
+  "settings.feed_url.label": "Usage feed URL",
+  "settings.feed_url.description": "Address of the usage feed (JSON, see the README for its shape).",
+  "settings.token_file.label": "Token file",
+  "settings.token_file.description": "File holding the feed's read token, sent as a Bearer token.",
+  "settings.refresh_seconds.label": "Refresh seconds",
+  "settings.cycle_seconds.label": "Seconds per slide",
+  "settings.warn_percent.label": "Warn below percent left",
+  "settings.warn_percent.description": "A provider under this share left stops the cycle on itself and turns red.",
+  "tooltip.no_data": "No usage data yet",
+  "error.no_url": "Set the usage feed URL in the plugin settings",
+  "error.no_token": "No token: write the feed's read token to the token file",
+  "error.auth": "The feed refused the token (HTTP {status})",
+  "error.unreachable": "The usage feed is not reachable",
+  "error.http": "The usage feed returned HTTP {status}",
+  "error.bad_response": "The usage feed returned something unreadable"
+}

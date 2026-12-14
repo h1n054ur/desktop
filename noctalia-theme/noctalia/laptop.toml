@@ -3,7 +3,7 @@
 [bar.default]
 # Left to right: workspaces, search, clock, weather, performance, AI usage, voice, app drawer.
 # Volume, network and power stay pinned to the far right.
-start = [ "workspaces", "search", "group:time", "glow_weather", "gs_cpu", "claude", "codex", "persona", "casts", "speak", "tray" ]
+start = [ "workspaces", "search", "group:time", "glow_weather", "gs_cpu", "ai", "persona", "casts", "speak", "tray" ]
 center = []
 end = [ "group:system" ]
 

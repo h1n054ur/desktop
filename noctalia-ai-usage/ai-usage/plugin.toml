@@ -1,0 +1,69 @@
+id = "hani/ai-usage"
+name = "AI Usage"
+version = "0.1.0"
+plugin_api = 32
+author = "hani (bar and panel layout after subsy/noctalia-cliproxy-usage, MIT)"
+icon = "gauge"
+license = "MIT"
+description = "One bar pill for every AI provider behind a usage feed: subscription windows, balances and live OpenCode agents per provider, cycling slide by slide, with every login in the panel."
+tags = ["bar", "panel", "service", "ai", "development", "productivity"]
+dependencies = ["jq", "curl", "opencode"]
+
+[[setting]]
+key = "feed_url"
+type = "string"
+label_key = "settings.feed_url.label"
+description_key = "settings.feed_url.description"
+default = ""
+
+# A file rather than a string setting, so the token stays out of the config.
+[[setting]]
+key = "token_file"
+type = "file"
+label_key = "settings.token_file.label"
+description_key = "settings.token_file.description"
+default = "~/.config/ai-usage/token"
+
+[[setting]]
+key = "refresh_seconds"
+type = "int"
+label_key = "settings.refresh_seconds.label"
+default = 60
+min = 30
+max = 3600
+
+[[setting]]
+key = "cycle_seconds"
+type = "int"
+label_key = "settings.cycle_seconds.label"
+default = 8
+min = 2
+max = 120
+
+[[setting]]
+key = "warn_percent"
+type = "int"
+label_key = "settings.warn_percent.label"
+description_key = "settings.warn_percent.description"
+default = 15
+min = 1
+max = 90
+
+[[service]]
+id = "poller"
+entry = "service.luau"
+
+[[widget]]
+id = "bar"
+entry = "bar.luau"
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 520
+height = 640
+placement = "floating"
+position = "auto"
+open_near_click = true
+dismiss_on_outside_click = true
+capture_keys = ["r"]

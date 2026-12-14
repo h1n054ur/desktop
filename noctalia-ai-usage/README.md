@@ -1,111 +1,71 @@
-# AI usage widgets for the Noctalia bar
+# AI usage for the Noctalia bar
 
-Three bar widgets for [Noctalia](https://github.com/noctalia-dev/noctalia) that show how much of your AI plans you have used, side by side:
+One bar pill for [Noctalia](https://github.com/noctalia-dev/noctalia) that shows how much of every AI plan you have left, one provider at a time, plus the [OpenCode](https://opencode.ai) agents running on each provider right now. A click opens a panel with every login under every provider.
 
-| Plugin | ID | What it shows |
-|---|---|---|
-| [Claude Sessions](claude-sessions/README.md) | `hani/claude-sessions` | Every [Claude Code](https://claude.com/claude-code) session: which ones are working, which are waiting for you, what each is doing, and your Claude plan limits. A fork of [lfdominguez/claude-sessions](https://github.com/noctalia-dev/community-plugins/tree/main/claude-sessions) 1.5.2. |
-| [Codex Usage](codex-usage/README.md) | `hani/codex-usage` | Your ChatGPT plan limits for Codex (5-hour and weekly windows) with reset countdowns, read through OpenCode's ChatGPT sign-in, and your open [OpenCode](https://opencode.ai) sessions on OpenAI models, plus Codex CLI runs while they work. |
-| [Muse Usage](muse-usage/README.md) | `hani/muse-usage` | Your Muse Code plan limits (5-hour and weekly windows) with reset countdowns, and your open OpenCode sessions on Muse models. |
+![The pill on the bar](docs/bar.png)
 
-All three look the same on the bar: an icon, then a small meter per plan window. A click opens a floating panel.
+The numbers come from a usage feed: one JSON file that your own server or gateway publishes behind a read token. The plugin draws whatever providers the feed lists, so a new provider shows up on the bar as soon as the feed has it, with no change to the plugin.
 
-OpenCode sessions show on the pill of their model's provider. Each widget has a `providers` setting, a pattern matched against the session's provider ID: `^openai$` for Codex Usage and `^muse$` for Muse Usage.
+## What it shows
 
-![The bar widget: workspaces, then one dot per session and the 5-hour plan usage](docs/bar.png)
+- **On the bar:** one slide per provider, tightest first: its icon, the percent left in its tightest window with a meter per window (or the balance left), and the OpenCode agents running on it. Slides change every 8 seconds. Hovering pauses the cycle and the mouse wheel steps through slides by hand. A provider under 15% left, or with a login that is not healthy, stops the cycle on itself in red. Small dots show where you are in the cycle.
+- **Hover:** every provider in one list, with its percent left, the window it comes from, the time to reset and the agents running on it.
+- **Click:** a floating panel. Each provider lists every login with its plan, its status, every window with the percent left, the dollar value of the window when the feed has it, and the time to reset. Under the logins are the OpenCode sessions running on that provider, each lead session followed by its subagents. Tabs at the top narrow the panel to one provider.
+- **Right-click or R in the panel:** read the feed again now.
 
-![The floating panel: plan limits, working and idle sessions (session titles, paths and prompts blurred)](docs/panel.png)
+Agents are counted from OpenCode's own service API: every running session, subagents included, by the model it runs on. The model patterns that tie a model to a provider live in [`ai-usage/registry.luau`](ai-usage/registry.luau), next to each provider's name, icon and colour. A provider the registry doesn't know still shows, with a generic icon.
 
 ## Install
 
-Add this repo as a plugin source and enable the plugins you want:
-
 ```sh
 noctalia msg plugins source add ai-usage git https://github.com/h1n054ur/noctalia-ai-usage
-noctalia msg plugins enable hani/claude-sessions
-noctalia msg plugins enable hani/codex-usage
-noctalia msg plugins enable hani/muse-usage
+noctalia msg plugins enable hani/ai-usage
 ```
 
-Then put the widgets on a bar in `~/.config/noctalia/config.toml`:
+Write the feed's read token to `~/.config/ai-usage/token` (mode 600), then add the widget and the feed address to `~/.config/noctalia/config.toml`:
 
 ```toml
-[widget.claude]
-type = "hani/claude-sessions:bar"
+[widget.ai]
+type = "hani/ai-usage:bar"
 
-[widget.codex]
-type = "hani/codex-usage:bar"
-
-[widget.muse]
-type = "hani/muse-usage:bar"
+[plugin_settings."hani/ai-usage"]
+feed_url = "https://your-gateway.example/v1/usage"
 
 [bar.default]
-start = [ "workspaces", "claude", "codex", "muse" ]
+start = [ "workspaces", "ai" ]
 ```
 
-You can enable any of them on its own. If you used the community Claude plugin before, disable it with `noctalia msg plugins disable lfdominguez/claude-sessions`.
+It needs `jq` and `curl` for the agent count, and the OpenCode background service (`opencode serve --service`) for agents to show. Without it the pill still shows usage.
 
-For a local copy you can edit, clone the repo and link the plugin folders into `~/.local/share/noctalia/plugins/`, where Noctalia picks them up as local plugins:
+## The feed
 
-```sh
-git clone https://github.com/h1n054ur/noctalia-ai-usage
-ln -s "$PWD/noctalia-ai-usage/claude-sessions" ~/.local/share/noctalia/plugins/claude-sessions
-ln -s "$PWD/noctalia-ai-usage/codex-usage" ~/.local/share/noctalia/plugins/codex-usage
-ln -s "$PWD/noctalia-ai-usage/muse-usage" ~/.local/share/noctalia/plugins/muse-usage
+The plugin reads one JSON document over HTTPS with `Authorization: Bearer <token>`:
+
+```json
+{"version": 1, "generated_at_ms": 0, "providers": [
+  {"id": "codex", "name": "Codex", "type": "subscription", "updated_at_ms": 0,
+   "accounts": [{"id": "a1", "label": "de•••m@example.com", "plan": "Plus", "status": "healthy", "observed_at_ms": 0,
+                 "windows": [{"id": "weekly", "label": "Weekly", "period_hours": 168, "remaining_percent": 48,
+                              "reset_at_ms": 0, "capacity_usd": 46.7}]}]},
+  {"id": "openrouter", "name": "OpenRouter", "type": "balance", "balance": {"remaining": 100, "limit": 100}},
+  {"id": "groq", "name": "Groq", "type": "metered", "note": "spend in the console"},
+  {"id": "free", "name": "Free models", "type": "free", "providers": [{"name": "nvidia", "models": 13}]}
+]}
 ```
 
-Codex Usage needs OpenCode signed in to ChatGPT with the Codex browser method (`opencode auth login openai --method chatgpt-browser`), plus `sqlite3`, `jq` and `curl`. Its [README](codex-usage/README.md) explains why the default sign-in is not enough.
-
-Muse Usage needs a Muse Code subscription, the `muse` CLI signed in with `muse login`, and OpenCode with the [open-muse](https://github.com/jaylamping/open-muse) plugin, which adds Muse as the OpenCode provider `muse`. Its [README](muse-usage/README.md) has the details, including why the limits often stay empty until Muse reports usage.
-
-## Claude Sessions
-
-Every Claude Code session at a glance: which ones are working, which are waiting for you, what each is doing right now, and how much of your plan is left. Click a session to jump straight to its terminal, down to the exact kitty tab. The main change from upstream is a panel that floats as its own card, so it works with transparent and floating bars.
-
-### What it shows
-
-- Sessions that need you jump to the top, turn the bar icon into a red bell and send a desktop notification.
-- What each session is doing: the tool it's running, todo progress, your last prompt, model, permission mode, context size and estimated cost.
-- Plan limits: 5-hour, 7-day and per-model weekly usage with reset countdowns.
-- Jump to the terminal: click a session to focus its window. On kitty it lands on the exact tab or split.
-- Resume and start sessions: reopen recently closed sessions, or start a new one in a recent project.
-- Keyboard and launcher: move through the panel with the keyboard, or search sessions from the launcher with `/cs`.
-- Several accounts: sessions with different `CLAUDE_CONFIG_DIR`s are grouped per account, each with its own limits.
-- Works on Hyprland, niri and sway.
-
-### Changes in this fork
-
-| | Upstream 1.5.2 | This fork |
+| `type` | On the bar | In the panel |
 |---|---|---|
-| Panel placement | Attached to the bar, using the bar's background | Floating card with its own background, border and shadow |
-| Plugin ID | `lfdominguez/claude-sessions` | `hani/claude-sessions`, so both can be installed side by side |
-| Accent colour | Theme primary | Claude's coral (`#D97757`), set with `accent_color` |
-| Updates | Community source | This repo, as its own Noctalia plugin source |
+| `subscription` | percent left in the tightest window, pooled across logins | every login with every window |
+| `balance` | money left | balance and limit |
+| `metered` | only while agents run on it | its note |
+| `free` | only while agents run on it | its providers and model counts |
 
-With an attached panel and a transparent bar (`background_opacity = 0`), the panel has nothing behind it and its content floats over your windows. A floating panel brings its own card, which also suits floating or pill-style bars.
+A window with a `model` field (a per-model limit) shows in the panel only. A provider marked `stale: true` gets a badge in the panel.
 
-### How it works
+## Icons
 
-```mermaid
-flowchart LR
-  CC["Claude Code sessions<br/>sessions/*.json, transcripts,<br/>history.jsonl"] -->|every 2 s| SVC["poller service<br/>(service.luau)"]
-  PS["running.sh<br/>claude processes, once a minute"] --> SVC
-  LIM["limits.sh<br/>plan limits, at most every 5 min"] --> SVC
-  SVC --> BAR["Bar widget<br/>dots + plan usage"]
-  SVC --> PAN["Floating panel<br/>sessions, limits, recent"]
-  SVC --> LCH["Launcher /cs"]
-  PAN -->|click| WM["focus.sh / wm.sh<br/>kitty tab, Hyprland, niri, sway"]
-  PAN -->|resume / new| LAU["launch.sh<br/>claude --resume"]
-```
+Provider marks in `ai-usage/icons/` are 48 px PNGs rendered from [Simple Icons](https://simpleicons.org) (CC0) in each brand's colour. Add one by dropping `<icon>.png` in that folder and naming it in the registry.
 
-Everything is read locally from Claude Code's own files. The only network call is the optional plan-limits request, made with each account's own token, which is passed to `curl` on stdin and never written anywhere. The plugin's [README](claude-sessions/README.md#notes) lists every file it reads and every command it runs.
+## Credits
 
-### Requirements
-
-Claude Code 2.1 or newer, `jq`, `curl` and `xdg-open`, plus `hyprctl`, `niri` or `swaymsg` for focusing windows. kitty with remote control gives exact tab focusing; the plugin's README explains the two `kitty.conf` lines.
-
-The full guide is in [claude-sessions/README.md](claude-sessions/README.md): bar styles, the panel and its keyboard shortcuts, several accounts, the launcher, every setting, IPC commands, privacy notes and troubleshooting.
-
-## Credits and licence
-
-Claude Sessions was written by [lfdominguez](https://github.com/lfdominguez) and published in [noctalia-dev/community-plugins](https://github.com/noctalia-dev/community-plugins) under the MIT licence. This fork keeps that licence and the credit. Codex Usage and Muse Usage are new work under the same MIT licence. See [LICENSE](LICENSE). The screenshots in `claude-sessions/images` are from the original plugin.
+The pooled reading, the panel layout and the poller design follow [subsy/noctalia-cliproxy-usage](https://github.com/subsy/noctalia-cliproxy-usage) (MIT).
