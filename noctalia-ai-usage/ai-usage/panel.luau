@@ -1,7 +1,8 @@
 --!nonstrict
 -- The panel: every provider in the feed with every login under it, laid out like the Oh-My-CPA quota page
 -- (account, plan, status, each window with percent used, the dollar value of the window and its reset), then
--- the OpenCode agents running right now on that provider. The filter buttons narrow it to one provider.
+-- the last day's use per gateway key, then the OpenCode agents running right now on that provider. The filter
+-- buttons narrow it to one provider.
 local shared = require("./shared.luau")
 
 local STALE_MS = 60 * 60 * 1000 -- a login's reading older than this is flagged (idle logins keep their last one)
@@ -84,6 +85,60 @@ local function agentRows(list)
   return rows
 end
 
+local KEYS_SHOWN = 4 -- callers listed per provider, busiest first
+
+local function tokens(n)
+  n = tonumber(n) or 0
+  if n >= 1e9 then return string.format("%.1fB", n / 1e9) end
+  if n >= 1e6 then return string.format("%.1fM", n / 1e6) end
+  if n >= 1e3 then return `{math.floor(n / 1e3 + 0.5)}k` end
+  return tostring(n)
+end
+
+-- The last day's requests, tokens and cost on this provider, then who made them, by gateway key.
+local function usageBlock(provider, color)
+  local u = provider.usage
+  if u == nil then return nil end
+  local line = `Last 24h · {u.requests_24h or 0} requests · {tokens(u.tokens_24h)} tokens · ≈ {shared.money(tonumber(u.usd_24h) or 0)}`
+  if (u.failures_24h or 0) > 0 then line ..= ` · {u.failures_24h} failed` end
+  local rows = { muted(line, 11) }
+  local most = 1
+  for _, r in ipairs(u.by_key or {}) do most = math.max(most, tonumber(r.requests_24h) or 0) end
+  local rest = {}
+  for i, r in ipairs(u.by_key or {}) do
+    if i > KEYS_SHOWN then
+      rest[#rest + 1] = `{r.key} {r.requests_24h}`
+    else
+      local detail = `{r.requests_24h} req · ≈ {shared.money(tonumber(r.usd_24h) or 0)}`
+      if (r.requests_1h or 0) > 0 then detail ..= ` · {r.requests_1h} this hour` end
+      rows[#rows + 1] = ui.column({ key = `key-{provider.id}-{r.key}`, gap = 2 }, {
+        ui.row({ gap = 8, align = "center" }, {
+          ui.label({ text = r.key, fontSize = 12, flexGrow = 1, maxLines = 1 }),
+          muted(detail),
+        }),
+        ui.progress({ progress = (tonumber(r.requests_24h) or 0) / most, fill = color, track = "on_surface/0.06", radius = 2, height = 3 }),
+      })
+    end
+  end
+  if #rest > 0 then rows[#rows + 1] = muted("+ " .. table.concat(rest, ", ")) end
+  return ui.column({ key = "usage-" .. provider.id, gap = 5, padding = 12, radius = 10, fill = "surface_container/0.4" }, rows)
+end
+
+-- Groq: the month's estimated spend against the org limit, then minutes per project.
+local function meteredBlock(provider, warnAt, color, now)
+  local m = provider.metered
+  if m == nil then return nil end
+  local rows = { windowRow({ label = "This month", used_percent = m.used_percent }, warnAt, color, now, "groq-month") }
+  for _, g in ipairs(provider.projects or {}) do
+    rows[#rows + 1] = ui.row({ key = "groq-" .. g.name, gap = 8, align = "center" }, {
+      ui.label({ text = g.name, fontSize = 12, flexGrow = 1 }),
+      muted(`{g.minutes_month} min · {g.requests_month} req · ≈ {shared.money(tonumber(g.usd_month) or 0)} · today {g.minutes_24h} min`),
+    })
+  end
+  if #(provider.projects or {}) == 0 then rows[#rows + 1] = muted("No transcriptions this month") end
+  return ui.column({ key = "metered-" .. provider.id, gap = 6, padding = 12, radius = 10, fill = "surface_container/0.6" }, rows)
+end
+
 local function summary(provider, warnAt, now)
   local head = shared.headline(provider, now, warnAt)
   if provider.type == "subscription" then
@@ -95,11 +150,16 @@ local function summary(provider, warnAt, now)
     if b.remaining == nil then return "" end
     return shared.money(tonumber(b.remaining)) .. (b.limit and (" of " .. shared.money(tonumber(b.limit))) or "") .. " left"
   elseif provider.type == "metered" then
+    local m = provider.metered
+    if m then return `{shared.money(tonumber(m.spend_usd) or 0)} of {shared.money(tonumber(m.limit_usd) or 0)} this month · {provider.note or ""}` end
     return provider.note or ""
   elseif provider.type == "free" then
-    local n = 0
-    for _, p in ipairs(provider.providers or {}) do n += tonumber(p.models) or 0 end
-    return `{#(provider.providers or {})} providers · {n} models`
+    local n, req = 0, 0
+    for _, p in ipairs(provider.providers or {}) do
+      n += tonumber(p.models) or 0
+      req += tonumber(p.requests_24h) or 0
+    end
+    return `{#(provider.providers or {})} providers · {n} models · {req} requests today`
   end
   return ""
 end
@@ -118,9 +178,21 @@ local function providerSection(provider, agentsHere, warnAt, now)
   for _, account in ipairs(provider.accounts or {}) do
     children[#children + 1] = accountCard(provider, account, warnAt, now)
   end
-  if provider.type == "free" and filter ~= "all" then
+  local metered = meteredBlock(provider, warnAt, info.color, now)
+  if metered then children[#children + 1] = metered end
+  local usage = usageBlock(provider, info.color)
+  if usage then children[#children + 1] = usage end
+  if provider.type == "free" then
     for _, p in ipairs(provider.providers or {}) do
-      children[#children + 1] = ui.row({ gap = 8 }, { ui.label({ text = p.name, fontSize = 12, flexGrow = 1 }), muted(`{p.models} models`) })
+      local detail = `{p.models} models · {p.requests_24h or 0} today`
+      if (p.failures_24h or 0) > 0 then detail ..= ` · {p.failures_24h} failed` end
+      local who = {}
+      for _, k in ipairs(p.by_key or {}) do who[#who + 1] = `{k.key} {k.requests_24h}` end
+      if #who > 0 then detail ..= " · " .. table.concat(who, ", ") end
+      children[#children + 1] = ui.row({ key = "free-" .. tostring(p.name), gap = 8, paddingH = 4 }, {
+        ui.label({ text = p.name or "", fontSize = 12, flexGrow = 1, color = p.disabled and "on_surface_variant" or nil }),
+        ui.label({ text = detail, fontSize = 11, maxLines = 1, color = (p.failures_24h or 0) > 0 and "#FFC53D" or "on_surface_variant" }),
+      })
     end
   end
   if #agentsHere > 0 then
@@ -156,7 +228,7 @@ local function render()
     ui.label({ text = "All", fontSize = 11 }),
   }) }
   for _, p in ipairs(providers) do
-    if p.type ~= "metered" then
+    do
       -- Noctalia 5.4 buttons take only glyph names, so a provider tab is a clickable row with its icon.
       local selected = filter == p.id
       tabs[#tabs + 1] = ui.row({ key = "tab-" .. p.id, gap = 4, align = "center", paddingH = 8, paddingV = 4, radius = 8,

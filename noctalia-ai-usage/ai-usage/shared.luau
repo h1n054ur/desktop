@@ -113,6 +113,12 @@ function M.headline(provider, now, warnAt)
     local limit = tonumber(b.limit)
     local left = (remaining and limit and limit > 0) and math.floor(remaining / limit * 100 + 0.5) or nil
     return { balance = remaining, left = left, warn = left ~= nil and left < warnAt }
+  elseif provider.type == "metered" and provider.metered then
+    -- Groq: the month's estimated spend against the org spend limit.
+    local used = tonumber(provider.metered.used_percent)
+    if used == nil then return {} end
+    local left = math.max(0, math.floor(100 - used + 0.5))
+    return { left = left, label = "This month", warn = left < warnAt }
   end
   return {}
 end
