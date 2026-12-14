@@ -190,7 +190,8 @@ local function render()
     status = muted(`Updated {feed and shared.age(feed.fetched_at_ms, now) or "never"} · {#agents} agent` .. (#agents == 1 and "" or "s") .. " running")
   end
 
-  panel.render(ui.column({ gap = 10, padding = 14 }, {
+  -- flexGrow fills the panel, so the list scrolls inside it instead of running off the bottom.
+  panel.render(ui.column({ gap = 10, padding = 14, flexGrow = 1 }, {
     ui.row({ gap = 8, align = "center" }, {
       ui.label({ text = "AI usage", fontSize = 16, fontWeight = "bold", color = "primary", flexGrow = 1 }),
       ui.button({ glyph = "refresh", variant = "ghost", controlSize = "sm", enabled = not polling, tooltip = "Refresh (R)", onClick = "onRefresh" }),
