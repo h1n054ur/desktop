@@ -111,10 +111,10 @@ local function providerSection(provider, agentsHere, warnAt, now)
   if count > 0 then title[#title + 1] = badge(tostring(count)) end
   if #agentsHere > 0 then title[#title + 1] = badge(`{#agentsHere} running`, info.color) end
   if provider.stale then title[#title + 1] = badge("stale", "#FFC53D") end
-  title[#title + 1] = ui.spacer({ flexGrow = 1 })
-  title[#title + 1] = muted(summary(provider, warnAt, now), 12)
-
+  -- The summary gets its own line: next to the title it ran off the panel with three windows.
   local children = { ui.row({ gap = 8, align = "center" }, title) }
+  local line = summary(provider, warnAt, now)
+  if line ~= "" then children[#children + 1] = muted(line, 12) end
   for _, account in ipairs(provider.accounts or {}) do
     children[#children + 1] = accountCard(provider, account, warnAt, now)
   end
