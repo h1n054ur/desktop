@@ -2,7 +2,7 @@
 -- The pill: one slide per provider that has something to show, tightest first, cycling every cycle_seconds.
 -- A slide is the provider's icon, its tightest window's percent used with a meter (or its balance), and the
 -- OpenCode agents running on it right now. Hover pauses the cycle, the wheel steps through slides by hand.
--- A provider under warn_percent, or with a login that is not healthy, stops the cycle on itself in red.
+-- A provider under warn_percent, or with a login that is not healthy, shows red on its slide.
 local shared = require("./shared.luau")
 
 local PANEL = "hani/ai-usage:panel"
@@ -127,13 +127,8 @@ local function render()
     return
   end
 
-  -- A warning pins the pill to the worst provider (the list is sorted tightest first), unless the wheel moved it.
-  local pinned = nil
-  for i, s in ipairs(list) do
-    if s.head.warn or s.waiting then pinned = i; break end
-  end
+  -- The pill always cycles. A provider near its limit shows red on its own slide instead of holding the pill.
   if index > #list then index = 1 end
-  if pinned and now >= manualUntil then index = pinned end
 
   local children = { slideNode(list[index], warnAt, now, vertical) }
   local d = dots(#list, index, vertical)

@@ -8,7 +8,7 @@ The numbers come from a usage feed: one JSON file that your own server or gatewa
 
 ## What it shows
 
-- **On the bar:** one slide per provider, tightest first: its icon, the percent used in its tightest window with a meter per window that fills as you use it (or the balance left), and the OpenCode agents running on it. Slides change every 8 seconds. Hovering pauses the cycle and the mouse wheel steps through slides by hand. A provider under 15% left, or with a login that is not healthy, stops the cycle on itself in red. Small dots show where you are in the cycle.
+- **On the bar:** one slide per provider, tightest first: its icon, the percent used in its tightest window with a meter per window that fills as you use it (or the balance left), and the OpenCode agents running on it. Slides change every 8 seconds. Hovering pauses the cycle and the mouse wheel steps through slides by hand. A provider under 15% left, or with a login that is not healthy, turns red on its slide, and the cycle keeps going. Small dots show where you are in the cycle.
 - **Hover:** every provider in one list, with its percent used, the window it comes from, the time to reset and the agents running on it.
 - **Click:** a floating panel. Each provider lists every login with its plan, its status, every window with the percent used, the dollar value of the window when the feed has it, and the time to reset. Under the logins are the OpenCode sessions running on that provider, each lead session followed by its subagents. Tabs at the top narrow the panel to one provider.
 - **Right-click or R in the panel:** read the feed again now.
