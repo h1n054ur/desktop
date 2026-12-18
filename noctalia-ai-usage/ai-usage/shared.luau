@@ -95,7 +95,7 @@ function M.pool(provider, now)
   return list
 end
 
--- What a provider's slide leads with: { left = percent, label, resetAt } or a balance, plus whether it warns.
+-- What a provider's slide leads with: { left = percent, label, resetAt } or monthly spend, plus whether it warns.
 function M.headline(provider, now, warnAt)
   if provider.type == "subscription" then
     local pool = M.pool(provider, now)
@@ -107,18 +107,8 @@ function M.headline(provider, now, warnAt)
     if tight == nil then return { unhealthy = unhealthy, warn = unhealthy } end
     return { left = tight.left, label = tight.label, resetAt = tight.resetAt, pool = pool, unhealthy = unhealthy,
       warn = unhealthy or tight.left < warnAt }
-  elseif provider.type == "balance" then
-    local b = provider.balance or {}
-    local remaining = tonumber(b.remaining)
-    local limit = tonumber(b.limit)
-    local left = (remaining and limit and limit > 0) and math.floor(remaining / limit * 100 + 0.5) or nil
-    return { balance = remaining, left = left, warn = left ~= nil and left < warnAt }
   elseif provider.type == "metered" and provider.metered then
-    -- Groq: the month's estimated spend against the org spend limit.
-    local used = tonumber(provider.metered.used_percent)
-    if used == nil then return {} end
-    local left = math.max(0, math.floor(100 - used + 0.5))
-    return { left = left, label = "This month", warn = left < warnAt }
+    return { spend = tonumber(provider.metered.spend_usd) }
   end
   return {}
 end

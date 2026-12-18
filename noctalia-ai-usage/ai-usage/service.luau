@@ -6,6 +6,7 @@
 -- The pill and panel only watch these keys and never fetch themselves.
 
 local PLUGIN = noctalia.pluginDir()
+local registry = require("./registry.luau")
 local AGENTS_MS = 5000
 
 local inflight, agentsPending = false, false
@@ -52,6 +53,11 @@ local function fetchFeed()
     if status ~= 200 then return setError("http", tostring(status)) end
     local body = noctalia.json.decode(res.body or "")
     if type(body) ~= "table" or type(body.providers) ~= "table" then return setError("bad_response") end
+    local providers = {}
+    for _, provider in ipairs(body.providers) do
+      if registry[provider.id] then table.insert(providers, provider) end
+    end
+    body.providers = providers
     body.fetched_at_ms = noctalia.nowMs()
     noctalia.state.set("feed", body)
     setError(nil)

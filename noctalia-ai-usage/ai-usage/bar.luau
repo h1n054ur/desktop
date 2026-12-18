@@ -1,6 +1,6 @@
 --!nonstrict
 -- The pill: one slide per provider that has something to show, tightest first, cycling every cycle_seconds.
--- A slide is the provider's icon, its tightest window's percent used with a meter (or its balance), and the
+-- A slide is the provider's icon, its tightest window's percent used with a meter (or monthly spend), and the
 -- OpenCode agents running on it right now. Hover pauses the cycle, the wheel steps through slides by hand.
 -- A provider under warn_percent, or with a login that is not healthy, shows red on its slide.
 local shared = require("./shared.luau")
@@ -33,8 +33,7 @@ local function slides(now)
   for _, p in ipairs(feed and feed.providers or {}) do
     local head = shared.headline(p, now, warnAt)
     local agentsHere = counts[p.id] or 0
-    -- Free and metered providers have no meter: they get a slide only while agents run on them.
-    if head.left ~= nil or head.balance ~= nil or agentsHere > 0 then
+    if head.left ~= nil or head.spend ~= nil or agentsHere > 0 then
       list[#list + 1] = { provider = p, head = head, agents = agentsHere, waiting = waiting[p.id] == true }
     end
   end
@@ -67,8 +66,8 @@ local function slideNode(s, warnAt, now, vertical)
       end
       nodes[#nodes + 1] = ui.column({ gap = 2, align = "center" }, meters)
     end
-  elseif head.balance ~= nil then
-    nodes[#nodes + 1] = ui.label({ text = shared.money(head.balance), fontSize = 11, fontWeight = "bold", color = info.color })
+  elseif head.spend ~= nil then
+    nodes[#nodes + 1] = ui.label({ text = shared.money(head.spend), fontSize = 11, fontWeight = "bold", color = info.color })
   end
   if s.agents > 0 then
     nodes[#nodes + 1] = ui.row({ gap = 2, align = "center" }, {
@@ -98,8 +97,8 @@ local function tooltip(list, now)
     if head.left ~= nil then
       local reset = shared.countdown(head.resetAt, now)
       value = `{100 - head.left}% used` .. (head.label and ` ({head.label})` or "") .. (reset ~= "" and ` · {reset}` or "")
-    elseif head.balance ~= nil then
-      value = shared.money(head.balance) .. " left"
+    elseif head.spend ~= nil then
+      value = "≈ " .. shared.money(head.spend) .. " this month"
     else
       value = "no meter"
     end
