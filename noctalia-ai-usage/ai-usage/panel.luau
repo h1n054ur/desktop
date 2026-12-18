@@ -124,42 +124,14 @@ local function usageBlock(provider, color)
   return ui.column({ key = "usage-" .. provider.id, gap = 5, padding = 12, radius = 10, fill = "surface_container/0.4" }, rows)
 end
 
--- Groq: the month's estimated spend against the org limit, then minutes per project.
-local function meteredBlock(provider, warnAt, color, now)
-  local m = provider.metered
-  if m == nil then return nil end
-  local rows = { windowRow({ label = "This month", used_percent = m.used_percent }, warnAt, color, now, "groq-month") }
-  for _, g in ipairs(provider.projects or {}) do
-    rows[#rows + 1] = ui.row({ key = "groq-" .. g.name, gap = 8, align = "center" }, {
-      ui.label({ text = g.name, fontSize = 12, flexGrow = 1 }),
-      muted(`{g.minutes_month} min · {g.requests_month} req · ≈ {shared.money(tonumber(g.usd_month) or 0)} · today {g.minutes_24h} min`),
-    })
-  end
-  if #(provider.projects or {}) == 0 then rows[#rows + 1] = muted("No transcriptions this month") end
-  return ui.column({ key = "metered-" .. provider.id, gap = 6, padding = 12, radius = 10, fill = "surface_container/0.6" }, rows)
-end
-
 local function summary(provider, warnAt, now)
   local head = shared.headline(provider, now, warnAt)
   if provider.type == "subscription" then
     local parts = {}
     for _, w in ipairs(head.pool or {}) do parts[#parts + 1] = `{w.label} {100 - w.left}% used` end
     return table.concat(parts, "  ·  ")
-  elseif provider.type == "balance" then
-    local b = provider.balance or {}
-    if b.remaining == nil then return "" end
-    return shared.money(tonumber(b.remaining)) .. (b.limit and (" of " .. shared.money(tonumber(b.limit))) or "") .. " left"
-  elseif provider.type == "metered" then
-    local m = provider.metered
-    if m then return `{shared.money(tonumber(m.spend_usd) or 0)} of {shared.money(tonumber(m.limit_usd) or 0)} this month · {provider.note or ""}` end
-    return provider.note or ""
-  elseif provider.type == "free" then
-    local n, req = 0, 0
-    for _, p in ipairs(provider.providers or {}) do
-      n += tonumber(p.models) or 0
-      req += tonumber(p.requests_24h) or 0
-    end
-    return `{#(provider.providers or {})} providers · {n} models · {req} requests today`
+  elseif head.spend ~= nil then
+    return `≈ {shared.money(head.spend)} this month`
   end
   return ""
 end
@@ -178,23 +150,8 @@ local function providerSection(provider, agentsHere, warnAt, now)
   for _, account in ipairs(provider.accounts or {}) do
     children[#children + 1] = accountCard(provider, account, warnAt, now)
   end
-  local metered = meteredBlock(provider, warnAt, info.color, now)
-  if metered then children[#children + 1] = metered end
   local usage = usageBlock(provider, info.color)
   if usage then children[#children + 1] = usage end
-  if provider.type == "free" then
-    for _, p in ipairs(provider.providers or {}) do
-      local detail = `{p.models} models · {p.requests_24h or 0} today`
-      if (p.failures_24h or 0) > 0 then detail ..= ` · {p.failures_24h} failed` end
-      local who = {}
-      for _, k in ipairs(p.by_key or {}) do who[#who + 1] = `{k.key} {k.requests_24h}` end
-      if #who > 0 then detail ..= " · " .. table.concat(who, ", ") end
-      children[#children + 1] = ui.row({ key = "free-" .. tostring(p.name), gap = 8, paddingH = 4 }, {
-        ui.label({ text = p.name or "", fontSize = 12, flexGrow = 1, color = p.disabled and "on_surface_variant" or nil }),
-        ui.label({ text = detail, fontSize = 11, maxLines = 1, color = (p.failures_24h or 0) > 0 and "#FFC53D" or "on_surface_variant" }),
-      })
-    end
-  end
   if #agentsHere > 0 then
     local rows = agentRows(agentsHere)
     children[#children + 1] = ui.column({ gap = 4, paddingH = 4 }, rows)
@@ -211,14 +168,13 @@ local function render()
   local warnAt = cfgNum("warn_percent", 15)
   local now = noctalia.nowMs()
 
-  local byProvider, other = {}, {}
+  local byProvider, count = {}, 0
   for _, a in ipairs(agents) do
     local id = shared.providerForModel(a.model)
     if id then
       byProvider[id] = byProvider[id] or {}
       table.insert(byProvider[id], a)
-    else
-      other[#other + 1] = a
+      count += 1
     end
   end
 
@@ -247,19 +203,13 @@ local function render()
       sections[#sections + 1] = providerSection(p, byProvider[p.id] or {}, warnAt, now)
     end
   end
-  if filter == "all" and #other > 0 then
-    sections[#sections + 1] = ui.column({ key = "prov-other", gap = 6 }, {
-      ui.row({ gap = 8, align = "center" }, { ui.glyph({ name = "cpu", size = 18 }), ui.label({ text = "Other models", fontSize = 15, fontWeight = "bold" }) }),
-      ui.column({ gap = 4 }, agentRows(other)),
-    })
-  end
   if #sections == 0 then sections[1] = muted(noctalia.tr("tooltip.no_data"), 12) end
 
   local status
   if err then
     status = ui.label({ text = noctalia.tr("error." .. err.kind, { status = err.detail or "" }), fontSize = 11, color = "error", maxLines = 2 })
   else
-    status = muted(`Updated {feed and shared.age(feed.fetched_at_ms, now) or "never"} · {#agents} agent` .. (#agents == 1 and "" or "s") .. " running")
+    status = muted(`Updated {feed and shared.age(feed.fetched_at_ms, now) or "never"} · {count} agent` .. (count == 1 and "" or "s") .. " running")
   end
 
   -- flexGrow fills the panel, so the list scrolls inside it instead of running off the bottom.

@@ -8,7 +8,7 @@ The numbers come from a usage feed: one JSON file that your own server or gatewa
 
 ## What it shows
 
-- **On the bar:** one slide per provider, tightest first: its icon, the percent used in its tightest window with a meter per window that fills as you use it (or the balance left), and the OpenCode agents running on it. Slides change every 8 seconds. Hovering pauses the cycle and the mouse wheel steps through slides by hand. A provider under 15% left, or with a login that is not healthy, turns red on its slide, and the cycle keeps going. Small dots show where you are in the cycle.
+- **On the bar:** one slide per provider, tightest first: its icon, the percent used in its tightest window with a meter per window that fills as you use it (or the estimated spend this month), and the OpenCode agents running on it. Slides change every 8 seconds. Hovering pauses the cycle and the mouse wheel steps through slides by hand. A provider under 15% left, or with a login that is not healthy, turns red on its slide, and the cycle keeps going. Small dots show where you are in the cycle.
 - **Hover:** every provider in one list, with its percent used, the window it comes from, the time to reset and the agents running on it.
 - **Click:** a floating panel. Each provider lists every login with its plan, its status, every window with the percent used, the dollar value of the window when the feed has it, and the time to reset. Under the logins are the OpenCode sessions running on that provider, each lead session followed by its subagents. Tabs at the top narrow the panel to one provider.
 - **Right-click or R in the panel:** read the feed again now.
@@ -47,18 +47,14 @@ The plugin reads one JSON document over HTTPS with `Authorization: Bearer <token
    "accounts": [{"id": "a1", "label": "de•••m@example.com", "plan": "Plus", "status": "healthy", "observed_at_ms": 0,
                  "windows": [{"id": "weekly", "label": "Weekly", "period_hours": 168, "remaining_percent": 48,
                               "reset_at_ms": 0, "capacity_usd": 46.7}]}]},
-  {"id": "openrouter", "name": "OpenRouter", "type": "balance", "balance": {"remaining": 100, "limit": 100}},
-  {"id": "groq", "name": "Groq", "type": "metered", "note": "spend in the console"},
-  {"id": "free", "name": "Free models", "type": "free", "providers": [{"name": "nvidia", "models": 13}]}
+  {"id": "groq", "name": "Groq", "type": "metered", "metered": {"period": "month", "spend_usd": 0.12}}
 ]}
 ```
 
 | `type` | On the bar | In the panel |
 |---|---|---|
 | `subscription` | percent used in the tightest window, pooled across logins | every login with every window |
-| `balance` | money left | balance and limit |
-| `metered` | only while agents run on it | its note |
-| `free` | only while agents run on it | its providers and model counts |
+| `metered` | cost in dollars | estimated spend this month |
 
 A window with a `model` field (a per-model limit) shows in the panel only. A provider marked `stale: true` gets a badge in the panel.
 
