@@ -5,7 +5,7 @@
 # Build and push (when this file changes):
 #   docker build -t <registry>/<owner>/desktop-ci:1 tools/ci-image
 #   docker push <registry>/<owner>/desktop-ci:1
-FROM golang:1.22-bookworm AS build
+FROM golang:1.27-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS build
 RUN apt-get update && apt-get install -y --no-install-recommends libgit2-dev pkg-config && rm -rf /var/lib/apt/lists/*
 RUN git clone --depth 1 --branch v2.0.0 https://github.com/splitsh/lite.git /src
 WORKDIR /src
@@ -14,7 +14,7 @@ RUN curl -fsSL -o /tmp/gl.tgz https://github.com/gitleaks/gitleaks/releases/down
  && echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gl.tgz" | sha256sum -c - \
  && tar -xzf /tmp/gl.tgz -C /out gitleaks
 
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 RUN apt-get update && apt-get install -y --no-install-recommends libgit2-1.5 git ca-certificates openssh-client python3 shellcheck \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/splitsh-lite /out/gitleaks /usr/local/bin/
